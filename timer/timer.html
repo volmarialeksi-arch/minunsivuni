@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="UTF-8">
+<title>Päivälaskuri Kello</title>
+<style>
+body {
+    margin: 0;
+    overflow: hidden;
+    font-family: Arial, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100vh;
+    background: linear-gradient(to bottom, #000022, #220044);
+    transition: background 2s linear;
+}
+#countdown {
+    font-size: 2.5rem;
+    font-weight: bold;
+    color: #00ffcc;
+    text-align: center;
+    margin-bottom: 20px;
+    text-shadow: 2px 2px 8px #000;
+    white-space: nowrap;
+}
+#clockContainer {
+    position: relative;
+    width: 350px;
+    height: 350px;
+    margin-bottom: 30px;
+    cursor: pointer;
+}
+#clock {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    border: 6px solid #fff;
+    position: relative;
+    background: conic-gradient(#1e1e1e, #333366);
+    transition: background 1s linear;
+}
+.number {
+    position: absolute;
+    font-size: 1.6rem;
+    font-weight: bold;
+    color: #fff;
+    transform: translate(-50%, -50%);
+    cursor: pointer;
+    transition: text-shadow 0.3s, color 0.3s;
+}
+.number:hover {
+    color: #ffdd00;
+    text-shadow: 0 0 8px #ffdd00;
+}
+#hand {
+    position: absolute;
+    width: 50%;
+    height: 5px;
+    background-color: red;
+    top: 50%;
+    left: 50%;
+    transform-origin: left center;
+    border-radius: 3px;
+}
+#progressContainer {
+    width: 500px;
+    height: 40px;
+    background-color: #222;
+    border: 3px solid #fff;
+    border-radius: 20px;
+    position: relative;
+    margin-bottom: 20px;
+    cursor: pointer;
+}
+#progressBar {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #00ff00, #00ccff);
+    border-radius: 20px 0 0 20px;
+    transition: width 0.1s linear, background 0.2s linear;
+}
+#goalLine {
+    position: absolute;
+    right: 0;
+    top: 0;
+    height: 100%;
+    width: 4px;
+    background-color: red;
+    transition: background 0.5s linear;
+}
+.checkpoint {
+    position: absolute;
+    top: -10px;
+    width: 4px;
+    height: 60px;
+    background-color: yellow;
+    opacity: 0.3;
+    transition: background 0.5s, opacity 0.5s;
+}
+#progressTooltip {
+    position: absolute;
+    top: -30px;
+    right: 0;
+    color: #fff;
+    font-size: 1rem;
+    font-weight: bold;
+    text-shadow: 1px 1px 3px #000;
+}
+.firework {
+    position: absolute;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    pointer-events: none;
+    animation: explode 1s ease-out forwards;
+}
+@keyframes explode {
+    0% { transform: scale(0) translate(0,0); opacity: 1; }
+    50% { transform: scale(1.5) translate(var(--dx), var(--dy)); opacity: 1; }
+    100% { transform: scale(0) translate(var(--dx), var(--dy)); opacity: 0; }
+}
+.star {
+    position: absolute;
+    width: 2px;
+    height: 2px;
+    border-radius: 50%;
+    background: #fff;
+    opacity: 0.8;
+    animation: floatStars linear infinite;
+}
+@keyframes floatStars {
+    0% { transform: translateY(0) rotate(0deg); }
+    100% { transform: translateY(-1000px) rotate(360deg); }
+}
+#endDate {
+    font-size: 2rem;
+    color: #ff5555;
+    display: none;
+}
+</style>
+</head>
+<body>
+
+<div id="countdown"></div>
+
+<div id="clockContainer">
+    <div id="clock"></div>
+    <div id="hand"></div>
+</div>
+
+<div id="progressContainer">
+    <div id="progressBar"></div>
+    <div id="goalLine"></div>
+    <div id="progressTooltip"></div>
+</div>
+
+<div id="endDate">23.2.2026</div>
+<audio id="fireworkSound" src="https://www.soundjay.com/misc/sounds/fireworks-1.mp3" preload="auto"></audio>
+
+<script>
+const countdownElement = document.getElementById('countdown');
+const hand = document.getElementById('hand');
+const clock = document.getElementById('clock');
+const progressBar = document.getElementById('progressBar');
+const goalLine = document.getElementById('goalLine');
+const progressTooltip = document.getElementById('progressTooltip');
+const endDateElement = document.getElementById('endDate');
+const fireworkSound = document.getElementById('fireworkSound');
+
+const startDate = new Date();
+const targetDate = new Date("2026-02-23T00:00:00");
+const totalTime = targetDate - startDate;
+const totalDays = Math.ceil(totalTime / (1000*60*60*24));
+
+let lastHour=-1,lastDay=-1,stars=[];
+
+// Numerot täysin päinvastoin: 12 = suurin jäljellä (159 pv)
+function createClockNumbers(){
+    const radius=150;
+    for(let i=1;i<=12;i++){
+        const angle=(i/12)*2*Math.PI-Math.PI/2;
+        const x=175+radius*Math.cos(angle);
+        const y=175+radius*Math.sin(angle);
+        const num=document.createElement('div');
+        num.classList.add('number');
+        num.style.left=`${x}px`;
+        num.style.top=`${y}px`;
+        // 12 = suurin, 1 = pienin
+        const numberValue = i;
+        const daysPerSegment = totalDays/12;
+        const daysLeft = Math.ceil((13 - numberValue)*daysPerSegment);
+        num.textContent = numberValue;
+        num.addEventListener('mouseenter',()=>{
+            num.textContent=`${numberValue} (~${daysLeft} pv jäljellä)`;
+        });
+        num.addEventListener('mouseleave',()=>num.textContent=numberValue);
+        num.addEventListener('click', triggerFirework);
+        clock.appendChild(num);
+    }
+}
+
+function createStars(count=80){
+    for(let i=0;i<count;i++){
+        const star=document.createElement('div');
+        star.classList.add('star');
+        star.style.left=Math.random()*window.innerWidth+'px';
+        star.style.top=Math.random()*window.innerHeight+'px';
+        star.style.animationDuration=10+Math.random()*20+'s';
+        document.body.appendChild(star);
+        stars.push(star);
+    }
+}
+
+function createCheckpoints(){
+    const step=100;
+    for(let d=step;d<totalDays;d+=step){
+        const cp=document.createElement('div');
+        cp.classList.add('checkpoint');
+        const percent=(d/totalDays)*100;
+        cp.style.left=`calc(${percent}% - 2px)`;
+        document.getElementById('progressContainer').appendChild(cp);
+    }
+}
+
+function triggerFirework(){
+    fireworkSound.currentTime=0;
+    fireworkSound.play();
+    for(let i=0;i<12;i++){
+        const fw=document.createElement('div');
+        fw.classList.add('firework');
+        const dx=(Math.random()-0.5)*200+'px';
+        const dy=(Math.random()-0.5)*200+'px';
+        fw.style.setProperty('--dx',dx);
+        fw.style.setProperty('--dy',dy);
+        fw.style.left=`${Math.random()*window.innerWidth}px`;
+        fw.style.top=`${Math.random()*window.innerHeight}px`;
+        document.body.appendChild(fw);
+        setTimeout(()=>fw.remove(),1000);
+    }
+}
+
+function updateCountdown(){
+    const now=new Date();
+    let diff=targetDate-now;
+    if(diff<=0){
+        countdownElement.style.display='none';
+        endDateElement.style.display='block';
+        hand.style.display='none';
+        progressBar.style.width='100%';
+        return;
+    }
+    const totalSeconds=Math.floor(diff/1000);
+    const days=Math.floor(totalSeconds/(24*3600));
+    const hours=Math.floor((totalSeconds%(24*3600))/3600);
+    const minutes=Math.floor((totalSeconds%3600)/60);
+    const seconds=totalSeconds%60;
+    countdownElement.textContent=`${days} pv ${hours} h ${minutes} min ${seconds} s`;
+
+    if(hours!==lastHour){ lastHour=hours; triggerFirework(); }
+    if(days!==lastDay){ lastDay=days; triggerFirework(); triggerFirework(); }
+}
+
+function animate(){
+    const now=new Date();
+    const elapsed=now-startDate;
+    const progress=Math.min(elapsed/totalTime,1);
+
+    // Viisari punaisena: alkuasemassa 12 = 159 pv
+    const handRotation=(1-progress)*360; 
+    hand.style.transform=`rotate(${handRotation}deg)`;
+
+    const deg=(Date.now()/1000)%360;
+    clock.style.background=`conic-gradient(#1e1e1e ${deg}deg,#333366 ${(deg+360)%360}deg)`;
+
+    const hourRatio=now.getHours()/24;
+    document.body.style.background=`linear-gradient(to bottom, rgba(0,0,20,1), rgba(${Math.floor(20+hourRatio*100)},0,${Math.floor(20+hourRatio*50)},1))`;
+
+    progressBar.style.width=`${(progress*100).toFixed(2)}%`;
+    progressBar.style.background=`linear-gradient(90deg,#00ff00,#00ccff ${(progress*100).toFixed(2)}%,#ff0000)`;
+
+    const remainingDays=Math.ceil((targetDate-now)/(1000*60*60*24));
+    progressTooltip.textContent=`${remainingDays} pv (${(progress*100).toFixed(1)}%)`;
+
+    requestAnimationFrame(animate);
+}
+
+document.getElementById('progressContainer').addEventListener('click',triggerFirework);
+document.getElementById('clockContainer').addEventListener('click',triggerFirework);
+
+createClockNumbers();
+createStars(80);
+createCheckpoints();
+updateCountdown();
+animate();
+setInterval(updateCountdown,1000);
+</script>
+</body>
+</html>
